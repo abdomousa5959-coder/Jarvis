@@ -93,7 +93,10 @@ class MainActivity : ComponentActivity() {
     }
     
     private fun startOverlayService() {
-        startService(Intent(this, OverlayService::class.java))
+        androidx.core.content.ContextCompat.startForegroundService(
+            this,
+            Intent(this, OverlayService::class.java)
+        )
         Toast.makeText(this, "Jarvis is active", Toast.LENGTH_SHORT).show()
     }
     

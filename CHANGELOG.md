@@ -1,4 +1,13 @@
 # Open Jarvis — Changelog
+## Unreleased
+### Security and services hardening
+- Termux bridge is off by default, loopback-only, and requires a rotatable token
+- Bounded bridge request size, command length, connection time, and request rate
+- Fixed Accessibility service export and reduced accessibility event stream
+- Fixed foreground service types and permissions for Android 14+
+- Disabled app backup and stopped HTTP body logging in debug builds
+- Bounded retained notification content and fixed a privacy-list package name
+
 ## v1.0.0-beta (Current)
 ### M1 — Foundation ✅
 - Accessibility Service with full device control

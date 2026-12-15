@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.openjarvis.R
@@ -19,8 +21,13 @@ class DownloadService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var downloadJob: Job? = null
     
-    private val modelManager = ModelManager(this)
-    
+    private lateinit var modelManager: ModelManager
+
+    override fun onCreate() {
+        super.onCreate()
+        modelManager = ModelManager(this)
+    }
+
     private val _progress = MutableStateFlow(0f)
     val progress = _progress
     
@@ -47,7 +54,15 @@ class DownloadService : Service() {
             return
         }
         
-        startForeground(NOTIFICATION_ID, createNotification(0f))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                createNotification(0f),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, createNotification(0f))
+        }
         
         downloadJob = scope.launch {
             modelManager.downloadModel(tier) { progress ->
@@ -133,6 +148,7 @@ class DownloadService : Service() {
     override fun onDestroy() {
         downloadJob?.cancel()
         scope.cancel()
+        super.onDestroy()
     }
     
     companion object {
@@ -153,10 +169,10 @@ class DownloadService : Service() {
         }
         
         fun cancelDownload(context: Context) {
-            val intent = Intent(context, DownloadService::class.java).apply {
-                action = ACTION_CANCEL
-            }
-            context.startService(intent)
+            // stopService triggers onDestroy, which cancels the download job.
+            // Starting a foreground service just to cancel it can crash on
+            // Android 12+ when called from the background.
+            context.stopService(Intent(context, DownloadService::class.java))
         }
     }
 }

@@ -7,7 +7,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
 import android.view.WindowManager
@@ -37,6 +39,8 @@ class OverlayService : Service() {
     private lateinit var graphifyRepo: GraphifyRepository
     private lateinit var socketServer: SocketServer
     private var stateCollectJob: Job? = null
+    private val serviceJob = Job()
+    private val serviceScope = CoroutineScope(Dispatchers.Main + serviceJob)
     private var recentTasks = emptyList<TaskNode>()
     
     private var isInitialized = false
@@ -49,17 +53,24 @@ class OverlayService : Service() {
         graphifyRepo = GraphifyRepository(this)
         socketServer = SocketServer(this, agentCore, graphifyRepo)
         
-        startForeground(NOTIFICATION_ID, createNotification())
-        
-        CoroutineScope(Dispatchers.Main).launch {
-            delay(0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                createNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, createNotification())
+        }
+
+        serviceScope.launch {
             initializeServices()
         }
-        
+
+        // No-op unless the user explicitly enabled the bridge in settings.
         socketServer.start()
-        
-        // Load recent tasks
-        CoroutineScope(Dispatchers.IO).launch {
+
+        serviceScope.launch(Dispatchers.IO) {
             recentTasks = graphifyRepo.getRecentTasks(10)
         }
     }
@@ -90,10 +101,11 @@ class OverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        super.onDestroy()
         stateCollectJob?.cancel()
+        serviceJob.cancel()
         socketServer.stop()
         voiceManager.release()
+        super.onDestroy()
     }
 
     private fun createNotification(): Notification {
@@ -132,7 +144,7 @@ class OverlayService : Service() {
         agentCore.executeTask(command)
         
         // Refresh tasks after execution
-        CoroutineScope(Dispatchers.IO).launch {
+        serviceScope.launch(Dispatchers.IO) {
             delay(1000)
             recentTasks = graphifyRepo.getRecentTasks(10)
         }

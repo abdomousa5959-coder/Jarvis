@@ -11,8 +11,16 @@ SOCKET_FILE="jarvis.port"
 DEFAULT_PORT=0
 TIMEOUT=30
 
+json_escape() {
+    printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
 find_port() {
-    local port_file="${ANDROID_DATA}/../files/${SOCKET_FILE}"
+    if [ -n "${JARVIS_PORT:-}" ]; then
+        echo "$JARVIS_PORT"
+        return
+    fi
+    local port_file="${ANDROID_DATA:-}/../files/${SOCKET_FILE}"
     if [ -f "$port_file" ]; then
         cat "$port_file"
     else
@@ -40,13 +48,17 @@ get_tool() {
 send_socat() {
     local port="$1"
     local cmd="$2"
-    echo "{\"cmd\":\"$cmd\",\"requestId\":\"$$\"}" | socat - TCP:127.0.0.1:"$port",timeout=1
+    printf '{"cmd":"%s","requestId":"%s","token":"%s"}\n' \
+        "$(json_escape "$cmd")" "$$" "$(json_escape "$JARVIS_TOKEN")" \
+        | socat - TCP:127.0.0.1:"$port",timeout=5
 }
 
 send_nc() {
     local port="$1"
     local cmd="$2"
-    printf '{"cmd":"%s","requestId":"%s"}\n' "$cmd" "$$" | nc -w 1 127.0.0.1 "$port"
+    printf '{"cmd":"%s","requestId":"%s","token":"%s"}\n' \
+        "$(json_escape "$cmd")" "$$" "$(json_escape "$JARVIS_TOKEN")" \
+        | nc -w 5 127.0.0.1 "$port"
 }
 
 send_cmd() {
@@ -107,6 +119,10 @@ Usage:
   $SCRIPT_NAME memory             Show memory context
   $SCRIPT_NAME --help             Show this help
 
+Environment:
+  JARVIS_TOKEN   Required bridge token from Open Jarvis settings
+  JARVIS_PORT    Bridge port shown in Open Jarvis settings
+
   echo "<command>" | $SCRIPT_NAME  Pipe mode (reads from stdin)
 
 Examples:
@@ -121,6 +137,11 @@ EOF
 }
 
 main() {
+    if [ -z "${JARVIS_TOKEN:-}" ]; then
+        echo "Error: JARVIS_TOKEN is not set" >&2
+        echo "Enable the bridge in Open Jarvis settings and export its token first" >&2
+        exit 1
+    fi
     local cmd=""
     local tool
     if [ "$1" = "--help" ]; then show_help; exit 0; fi

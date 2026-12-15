@@ -9,13 +9,15 @@ class JarvisNotificationListener : NotificationListenerService() {
     private val notifications = mutableListOf<JarvisNotification>()
 
     companion object {
+        private const val MAX_RETAINED_NOTIFICATIONS = 100
+
         private val PRIVACY_PROTECTED_APPS = setOf(
             "com.google.android.apps.nbu.paisa.user",
             "com.phonepe.app",
             "net.one97.paytm",
             "com.bankofamerica.cashpromobile",
             "com.chase",
-            "com.wells Fargo",
+            "com.wellsfargo.mobile.android",
             "com.usbank",
             "com.citi",
             "com.barclays",
@@ -47,6 +49,15 @@ class JarvisNotificationListener : NotificationListenerService() {
         if (!shouldProcessNotification(sbn.packageName)) return
         notifications.removeAll { it.id == sbn.id && it.packageName == sbn.packageName }
         notifications.add(parseNotification(sbn))
+        // Bound memory and limit how much notification content is retained.
+        while (notifications.size > MAX_RETAINED_NOTIFICATIONS) {
+            notifications.removeAt(0)
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        notifications.clear()
+        super.onListenerDisconnected()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {

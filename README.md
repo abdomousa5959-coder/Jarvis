@@ -47,7 +47,15 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## Termux bridge
 
-The project includes a companion script under `scripts/jarvis.sh`. The bridge implementation and protocol notes are under `app/src/main/java/com/openjarvis/bridge/` and `docs/BRIDGE.md`.
+The project includes a companion script under `scripts/jarvis.sh`. The bridge is **off by default**: enable it in Settings, then export the token and port shown there before using the script:
+
+```bash
+export JARVIS_TOKEN="<token from Settings>"
+export JARVIS_PORT="<port from Settings>"
+./scripts/jarvis.sh status
+```
+
+The bridge listens on the loopback interface only and rejects requests without the token. Rotating the token in Settings invalidates previously shared copies. The implementation is under `app/src/main/java/com/openjarvis/bridge/`.
 
 ## Security notes
 

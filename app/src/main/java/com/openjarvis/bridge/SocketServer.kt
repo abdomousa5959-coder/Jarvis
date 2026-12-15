@@ -211,7 +211,8 @@ class SocketServer(
     }
 
     private suspend fun handleCommand(writer: PrintWriter, requestId: String, command: String) {
-        val job = scope.launch {
+        var job: Job? = null
+        job = scope.launch {
             agentCore.getStateFlow().collectLatest { state ->
                 when (state) {
                     is AgentState.Running -> {
@@ -221,12 +222,12 @@ class SocketServer(
                     is AgentState.Done -> {
                         writer.println(SocketProtocol.doneResponse(requestId, state.result))
                         writer.flush()
-                        cancel()
+                        job?.cancel()
                     }
                     is AgentState.Error -> {
                         writer.println(SocketProtocol.errorResponse(requestId, state.message))
                         writer.flush()
-                        cancel()
+                        job?.cancel()
                     }
                     is AgentState.Idle -> Unit
                 }
@@ -235,9 +236,9 @@ class SocketServer(
 
         agentCore.executeTask(command)
 
-        val finished = withTimeoutOrNull(COMMAND_TIMEOUT_MILLIS) { job.join() }
+        val finished = withTimeoutOrNull(COMMAND_TIMEOUT_MILLIS) { job?.join() }
         if (finished == null) {
-            job.cancel()
+            job?.cancel()
             writer.println(SocketProtocol.errorResponse(requestId, "command timed out"))
             writer.flush()
         }
